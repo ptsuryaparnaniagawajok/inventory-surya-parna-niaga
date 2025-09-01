@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inventory Surya Parna Niaga Wajok</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; background: #f4f6f9; }
+    h1 { text-align: center; margin-bottom: 20px; }
+    .login-box, .app { max-width: 900px; margin: auto; padding: 20px; background: #fff; border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+    input, select, button { padding: 8px; margin: 5px; border: 1px solid #ccc; border-radius: 5px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+    th { background: #007bff; color: white; }
+    .hidden { display: none; }
+    .readonly { background: #f9f9f9; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <h1>Inventory Surya Parna Niaga Wajok</h1>
+
+  <div class="login-box" id="loginBox">
+    <h2>Login</h2>
+    <input type="text" id="username" placeholder="Username"><br>
+    <input type="password" id="password" placeholder="Password"><br>
+    <button onclick="login()">Login</button>
+    <p id="loginMessage" style="color:red;"></p>
+  </div>
+
+  <div class="app hidden" id="app">
+    <p>Halo, <b id="currentUser"></b> (Role: <b id="currentRole"></b>)</p>
+    <button onclick="logout()">Logout</button>
+    <hr>
+
+    <h2>📦 Stock In / Stock Out</h2>
+    <div id="stockForm"></div>
+    <table id="stockTable">
+      <thead><tr><th>Item</th><th>Qty</th><th>Tipe</th><th>Tanggal</th></tr></thead>
+      <tbody></tbody>
+    </table>
+
+    <h2>📝 Monitoring Order</h2>
+    <div id="orderForm"></div>
+    <table id="orderTable">
+      <thead><tr><th>Order ID</th><th>Deskripsi</th><th>Status</th><th>Tanggal</th></tr></thead>
+      <tbody></tbody>
+    </table>
+
+    <button onclick="exportExcel()">Export ke Excel</button>
+  </div>
+
+  <script>
+    const users = {
+      "Febriyantowp24": { password: "Pontianak15", role: "Super User" },
+      "admin": { password: "admin123", role: "Admin" },
+      "dwi_cahyo": { password: "user123", role: "User" },
+      "viewer": { password: "view123", role: "Viewer" }
+    };
+
+    let currentUser = null;
+
+    function login(){
+      const u = document.getElementById('username').value;
+      const p = document.getElementById('password').value;
+      if(users[u] && users[u].password === p){
+        currentUser = { name: u, role: users[u].role };
+        document.getElementById('loginBox').classList.add('hidden');
+        document.getElementById('app').classList.remove('hidden');
+        document.getElementById('currentUser').innerText = u;
+        document.getElementById('currentRole').innerText = users[u].role;
+        renderForms();
+      } else {
+        document.getElementById('loginMessage').innerText = 'Login gagal!';
+      }
+    }
+
+    function logout(){
+      currentUser = null;
+      document.getElementById('loginBox').classList.remove('hidden');
+      document.getElementById('app').classList.add('hidden');
+      document.getElementById('username').value = '';
+      document.getElementById('password').value = '';
+      document.getElementById('loginMessage').innerText = '';
+    }
+
+    const stockData = [];
+    const orderData = [];
+
+    function renderForms(){
+      const role = currentUser.role;
+      let stockHTML = "";
+      let orderHTML = "";
+
+      if(role === "Super User" || role === "Admin"){
+        stockHTML = `
+          <input id="item" placeholder="Item">
+          <input type="number" id="qty" placeholder="Qty">
+          <select id="type"><option value="IN">IN</option><option value="OUT">OUT</option></select>
+          <button onclick="addStock()">Tambah</button>
+        `;
+
+        orderHTML = `
+          <input id="orderDesc" placeholder="Deskripsi">
+          <select id="orderStatus">
+            <option>Waiting Approval Site</option>
+            <option>Waiting Approval HO</option>
+            <option>Waiting Supply</option>
+          </select>
+          <button onclick="addOrder()">Tambah</button>
+        `;
+      }
+
+      document.getElementById('stockForm').innerHTML = stockHTML;
+      document.getElementById('orderForm').innerHTML = orderHTML;
+    }
+
+    function addStock(){
+      const item = document.getElementById('item').value;
+      const qty = document.getElementById('qty').value;
+      const type = document.getElementById('type').value;
+      if(item && qty){
+        stockData.push({item, qty, type, date: new Date().toLocaleString()});
+        renderStock();
+      }
+    }
+
+    function renderStock(){
+      const tbody = document.querySelector('#stockTable tbody');
+      tbody.innerHTML = '';
+      stockData.forEach(s => {
+        tbody.innerHTML += `<tr><td>${s.item}</td><td>${s.qty}</td><td>${s.type}</td><td>${s.date}</td></tr>`;
+      });
+    }
+
+    function addOrder(){
+      const desc = document.getElementById('orderDesc').value;
+      const status = document.getElementById('orderStatus').value;
+      if(desc){
+        orderData.push({id: orderData.length+1, desc, status, date: new Date().toLocaleString()});
+        renderOrder();
+      }
+    }
+
+    function renderOrder(){
+      const tbody = document.querySelector('#orderTable tbody');
+      tbody.innerHTML = '';
+      orderData.forEach(o => {
+        tbody.innerHTML += `<tr><td>${o.id}</td><td>${o.desc}</td><td>${o.status}</td><td>${o.date}</td></tr>`;
+      });
+    }
+
+    function exportExcel(){
+      const wb = XLSX.utils.book_new();
+      const stockSheet = XLSX.utils.json_to_sheet(stockData);
+      const orderSheet = XLSX.utils.json_to_sheet(orderData);
+      XLSX.utils.book_append_sheet(wb, stockSheet, "Stock");
+      XLSX.utils.book_append_sheet(wb, orderSheet, "Orders");
+      XLSX.writeFile(wb, "Inventory_Surya_Parna_Niaga_Wajok.xlsx");
+    }
+  </script>
+</body>
+</html>
